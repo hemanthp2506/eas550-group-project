@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: One row per order, with clearer column names and plain types.
+    columns:
+      - name: order_id
+        description: Order key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: The customer record of this order (one per order).
+        data_tests: [not_null]
+      - name: order_status
+        description: Where the order is in its lifecycle.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [created, approved, invoiced, processing, shipped, delivered, canceled, unavailable]
+      - name: purchased_at
+        description: When the customer placed the order.
+        data_tests: [not_null]
+      - name: purchase_date
+        description: The calendar day of purchased_at, used to join the date dimension.
+      - name: approved_at
+        description: When payment was approved (empty until then).
+      - name: shipped_at
+        description: When the seller handed the order to the carrier.
+      - name: delivered_at
+        description: When the customer received the order.
+      - name: estimated_delivery_date
+        description: The delivery date promised to the customer.
+
+  - name: stg_order_items
+    description: One row per unit sold. Olist records a quantity of three as three item rows.
+    columns:
+      - name: order_id
+        description: Order key.
+      - name: order_item_id
+        description: Item number within the order (1, 2, ..., n).
+      - name: product_id
+        description: The product sold.
+
+  - name: stg_order_lines
+    description: Seller, unit price and unit freight for each product in an order.
+    columns:
+      - name: unit_price
+        description: Price of one unit, in BRL.
+      - name: unit_freight
+        description: Freight charged for one unit, in BRL.
+
+  - name: stg_order_sellers
+    description: The shipping deadline for each seller in an order.
+    columns:
+      - name: shipping_deadline_at
+        description: Latest time the seller should hand the items to the carrier.
+
+  - name: stg_customers
+    description: One row per customer record (Olist creates one for every order).
+    columns:
+      - name: customer_id
+        description: Customer record key; one per order.
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        description: Identifies the person across orders.
+        data_tests: [not_null]
+
+  - name: stg_products
+    description: One row per product.
+    columns:
+      - name: product_id
+        description: Product key.
+        data_tests: [unique, not_null]
+
+  - name: stg_product_categories
+    description: One row per category, with its English name where available.
+
+  - name: stg_sellers
+    description: One row per seller.
+    columns:
+      - name: seller_id
+        description: Seller key.
+        data_tests: [unique, not_null]

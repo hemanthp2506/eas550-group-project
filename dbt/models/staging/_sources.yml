@@ -1,0 +1,23 @@
+version: 2
+
+sources:
+  - name: olist
+    description: The normalized (3NF) Olist tables that olist-ingest loads in Phase 1.
+    schema: olist
+    tables:
+      - name: orders
+        description: One row per order.
+      - name: order_customers
+        description: The customer record of one order (Olist issues a new customer_id for every order).
+      - name: order_items
+        description: One row per unit sold, keyed by (order_id, order_item_id).
+      - name: order_lines
+        description: Seller, unit price and unit freight for each product in an order.
+      - name: order_sellers
+        description: The shipping deadline for each seller in an order.
+      - name: products
+        description: One row per product.
+      - name: product_categories
+        description: Product categories with their English names.
+      - name: sellers
+        description: One row per seller.
