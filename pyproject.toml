@@ -9,12 +9,16 @@ dependencies = [
     "SQLAlchemy>=2.0",
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
+    # dbt Core 1.x with the PostgreSQL adapter: an exact, tested pair
+    "dbt-core==1.12.7",
+    "dbt-postgres==1.11.0",
 ]
 
 [project.scripts]
 olist-ingest = "olist_pipeline.ingest:main"
 olist-verify = "olist_pipeline.verify:main"
 olist-db = "olist_pipeline.db:main"
+olist-dbt = "olist_pipeline.dbt_cli:main"
 
 [dependency-groups]
 dev = [

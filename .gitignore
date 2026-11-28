@@ -191,7 +191,6 @@ cython_debug/
 # .idea/
 
 # Abstra
-#   Abstra is an AI-powered process automation framework.
 #   Ignore directories containing user credentials, local state, and settings.
 #   Learn more at https://abstra.io/docs
 .abstra/
@@ -231,3 +230,9 @@ data/
 .DS_Store
 .idea/
 .vscode/
+
+# dbt build output and logs (contain local paths)
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+logs/

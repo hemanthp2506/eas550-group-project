@@ -1,0 +1,15 @@
+# Connection settings come only from environment variables. `uv run olist-dbt` sets them from
+# .env (or DATABASE_URL); the CI job sets them for its throwaway database. No secrets here.
+olist:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('PGHOST') }}"
+      port: "{{ env_var('PGPORT', '5432') | as_number }}"
+      user: "{{ env_var('PGUSER') }}"
+      password: "{{ env_var('PGPASSWORD', '') }}"
+      dbname: "{{ env_var('PGDATABASE') }}"
+      sslmode: "{{ env_var('PGSSLMODE', 'prefer') }}"
+      schema: analytics
+      threads: 4
