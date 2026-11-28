@@ -1,0 +1,70 @@
+# CI: runs on pull requests to main and on pushes to main.
+# It only ever talks to the throwaway PostgreSQL service below, never to a real database,
+# and uses the small synthetic fixture in tests/fixtures/olist (no Olist data is downloaded).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci  # throwaway database that exists only inside this job
+          POSTGRES_DB: olist_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d olist_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: ci
+      PGPASSWORD: ci
+      PGDATABASE: olist_ci
+      PGSSLMODE: disable
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install the locked dependencies
+        run: uv sync --frozen
+
+      - name: Lint plain SQL (SQLFluff, PostgreSQL dialect)
+        run: uv run sqlfluff lint sql/
+
+      - name: Python tests (schema and ingestion)
+        run: uv run pytest -q
+
+      - name: Create the source schema and load the fixture
+        run: |
+          uv run olist-db init
+          uv run olist-ingest --data-dir tests/fixtures/olist --allow-source-change
+
+      - name: dbt build (models and tests)
+        run: uv run olist-dbt build
+
+      - name: dbt docs generate
+        run: uv run olist-dbt docs generate
