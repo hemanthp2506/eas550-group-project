@@ -1,0 +1,110 @@
+version: 2
+
+models:
+  - name: fct_order_items
+    description: >
+      The fact table. Grain: one row per order item (order_id, order_item_id), which is one
+      unit sold. Measures are per unit and additive: item_price, freight_value, item_total.
+      Order-level columns (status, dates) repeat on every item of the order, so aggregate to
+      one row per order before counting or averaging them.
+    columns:
+      - name: order_item_key
+        description: Order id and item number joined with a dash; the fact's key.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: The order (a degenerate dimension; count it with DISTINCT).
+        data_tests: [not_null]
+      - name: order_item_id
+        description: Item number within the order (1, 2, ..., n).
+      - name: product_id
+        description: Joins dim_products.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+      - name: seller_id
+        description: Joins dim_sellers.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_id
+      - name: customer_id
+        description: Joins dim_customers (the customer record of this order).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+      - name: purchase_date
+        description: Day the order was placed; joins dim_dates.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_day
+      - name: order_status
+        description: Status of the order this item belongs to.
+      - name: purchased_at
+        description: When the order was placed.
+      - name: delivered_at
+        description: When the customer received the order (order-level).
+      - name: estimated_delivery_date
+        description: Delivery date promised to the customer (order-level).
+      - name: shipping_deadline_at
+        description: Latest time this item's seller should hand it to the carrier.
+      - name: item_price
+        description: Price of this unit, in BRL.
+        data_tests: [not_null]
+      - name: freight_value
+        description: Freight charged for this unit, in BRL.
+        data_tests: [not_null]
+      - name: item_total
+        description: item_price plus freight_value.
+
+  - name: dim_customers
+    description: >
+      Customer dimension. Grain: one row per customer record, which Olist creates for every
+      order. Use customer_unique_id to count people.
+    columns:
+      - name: customer_id
+        description: Customer record key.
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        description: Identifies the person across orders.
+        data_tests: [not_null]
+      - name: state
+        description: Two-letter Brazilian state code of the delivery address.
+
+  - name: dim_products
+    description: "Product dimension. Grain: one row per product."
+    columns:
+      - name: product_id
+        description: Product key.
+        data_tests: [unique, not_null]
+      - name: category
+        description: Category label for reporting (English name, else the Portuguese key, else 'uncategorized').
+        data_tests: [not_null]
+
+  - name: dim_sellers
+    description: "Seller dimension. Grain: one row per seller."
+    columns:
+      - name: seller_id
+        description: Seller key.
+        data_tests: [unique, not_null]
+      - name: state
+        description: Two-letter Brazilian state code of the seller.
+
+  - name: dim_dates
+    description: "Date dimension. Grain: one row per day, from the first to the last purchase date."
+    columns:
+      - name: date_day
+        description: The calendar day.
+        data_tests: [unique, not_null]
+      - name: year_month
+        description: Month as YYYY-MM, handy for monthly reports.
