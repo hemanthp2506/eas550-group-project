@@ -20,6 +20,7 @@ olist-verify = "olist_pipeline.verify:main"
 olist-db = "olist_pipeline.db:main"
 olist-dbt = "olist_pipeline.dbt_cli:main"
 olist-query = "olist_pipeline.query:main"
+olist-perf = "olist_pipeline.perf:main"
 
 [dependency-groups]
 dev = [
