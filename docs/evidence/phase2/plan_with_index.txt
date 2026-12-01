@@ -1,0 +1,51 @@
+-- With index: first run (right after ANALYZE)
+GroupAggregate  (cost=381.19..384.72 rows=25 width=88) (actual time=0.243..0.277 rows=20 loops=1)
+  Group Key: d.year_month
+  Buffers: shared hit=158
+  ->  Sort  (cost=381.19..381.72 rows=210 width=53) (actual time=0.241..0.246 rows=210 loops=1)
+        Sort Key: d.year_month, f.order_id
+        Sort Method: quicksort  Memory: 41kB
+        Buffers: shared hit=158
+        ->  Hash Join  (cost=29.32..373.09 rows=210 width=53) (actual time=0.092..0.160 rows=210 loops=1)
+              Hash Cond: (f.purchase_date = d.date_day)
+              Buffers: shared hit=158
+              ->  Bitmap Heap Scan on fct_order_items f  (cost=5.91..346.80 rows=210 width=49) (actual time=0.013..0.052 rows=210 loops=1)
+                    Recheck Cond: (seller_id = '4a3ca9315b744ce9f8e9374361493884'::text)
+                    Heap Blocks: exact=149
+                    Buffers: shared hit=151
+                    ->  Bitmap Index Scan on fct_order_items_seller_id_idx  (cost=0.00..5.86 rows=210 width=0) (actual time=0.008..0.008 rows=210 loops=1)
+                          Index Cond: (seller_id = '4a3ca9315b744ce9f8e9374361493884'::text)
+                          Buffers: shared hit=2
+              ->  Hash  (cost=14.29..14.29 rows=729 width=12) (actual time=0.075..0.075 rows=729 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 40kB
+                    Buffers: shared hit=7
+                    ->  Seq Scan on dim_dates d  (cost=0.00..14.29 rows=729 width=12) (actual time=0.001..0.032 rows=729 loops=1)
+                          Buffers: shared hit=7
+Planning Time: 0.042 ms
+Execution Time: 0.306 ms
+
+-- With index: last run (run 5)
+GroupAggregate  (cost=381.19..384.72 rows=25 width=88) (actual time=0.270..0.307 rows=20 loops=1)
+  Group Key: d.year_month
+  Buffers: shared hit=158
+  ->  Sort  (cost=381.19..381.72 rows=210 width=53) (actual time=0.266..0.272 rows=210 loops=1)
+        Sort Key: d.year_month, f.order_id
+        Sort Method: quicksort  Memory: 41kB
+        Buffers: shared hit=158
+        ->  Hash Join  (cost=29.32..373.09 rows=210 width=53) (actual time=0.103..0.176 rows=210 loops=1)
+              Hash Cond: (f.purchase_date = d.date_day)
+              Buffers: shared hit=158
+              ->  Bitmap Heap Scan on fct_order_items f  (cost=5.91..346.80 rows=210 width=49) (actual time=0.018..0.060 rows=210 loops=1)
+                    Recheck Cond: (seller_id = '4a3ca9315b744ce9f8e9374361493884'::text)
+                    Heap Blocks: exact=149
+                    Buffers: shared hit=151
+                    ->  Bitmap Index Scan on fct_order_items_seller_id_idx  (cost=0.00..5.86 rows=210 width=0) (actual time=0.009..0.009 rows=210 loops=1)
+                          Index Cond: (seller_id = '4a3ca9315b744ce9f8e9374361493884'::text)
+                          Buffers: shared hit=2
+              ->  Hash  (cost=14.29..14.29 rows=729 width=12) (actual time=0.081..0.081 rows=729 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 40kB
+                    Buffers: shared hit=7
+                    ->  Seq Scan on dim_dates d  (cost=0.00..14.29 rows=729 width=12) (actual time=0.002..0.034 rows=729 loops=1)
+                          Buffers: shared hit=7
+Planning Time: 0.045 ms
+Execution Time: 0.339 ms

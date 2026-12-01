@@ -1,0 +1,146 @@
+{
+  "database": "localhost:5432/olist",
+  "settings": {
+    "server_version": "16.12",
+    "shared_buffers": "128MB",
+    "work_mem": "4MB",
+    "effective_cache_size": "4GB",
+    "random_page_cost": "4",
+    "seq_page_cost": "1"
+  },
+  "sizes": [
+    {
+      "table": "fct_order_items",
+      "rows": 11242,
+      "pages": 388,
+      "table_bytes": 3178496,
+      "index_bytes": 188416,
+      "total_bytes": 3407872
+    },
+    {
+      "table": "dim_customers",
+      "rows": 9901,
+      "pages": 145,
+      "table_bytes": 1187840,
+      "index_bytes": 0,
+      "total_bytes": 1228800
+    },
+    {
+      "table": "dim_products",
+      "rows": 6619,
+      "pages": 99,
+      "table_bytes": 811008,
+      "index_bytes": 0,
+      "total_bytes": 851968
+    },
+    {
+      "table": "dim_sellers",
+      "rows": 1617,
+      "pages": 17,
+      "table_bytes": 139264,
+      "index_bytes": 0,
+      "total_bytes": 180224
+    },
+    {
+      "table": "dim_dates",
+      "rows": 729,
+      "pages": 7,
+      "table_bytes": 57344,
+      "index_bytes": 0,
+      "total_bytes": 98304
+    }
+  ],
+  "same_results": true,
+  "versions": {
+    "Without index": {
+      "summary": {
+        "min_ms": 0.742,
+        "median_ms": 0.817,
+        "max_ms": 0.846
+      },
+      "rows": 20,
+      "runs": [
+        {
+          "run": 1,
+          "execution_ms": 0.823,
+          "planning_ms": 0.037,
+          "shared_hit": 395,
+          "shared_read": 0
+        },
+        {
+          "run": 2,
+          "execution_ms": 0.846,
+          "planning_ms": 0.031,
+          "shared_hit": 395,
+          "shared_read": 0
+        },
+        {
+          "run": 3,
+          "execution_ms": 0.756,
+          "planning_ms": 0.027,
+          "shared_hit": 395,
+          "shared_read": 0
+        },
+        {
+          "run": 4,
+          "execution_ms": 0.742,
+          "planning_ms": 0.024,
+          "shared_hit": 395,
+          "shared_read": 0
+        },
+        {
+          "run": 5,
+          "execution_ms": 0.817,
+          "planning_ms": 0.036,
+          "shared_hit": 395,
+          "shared_read": 0
+        }
+      ]
+    },
+    "With index": {
+      "summary": {
+        "min_ms": 0.306,
+        "median_ms": 0.332,
+        "max_ms": 0.342
+      },
+      "rows": 20,
+      "runs": [
+        {
+          "run": 1,
+          "execution_ms": 0.306,
+          "planning_ms": 0.042,
+          "shared_hit": 158,
+          "shared_read": 0
+        },
+        {
+          "run": 2,
+          "execution_ms": 0.313,
+          "planning_ms": 0.029,
+          "shared_hit": 158,
+          "shared_read": 0
+        },
+        {
+          "run": 3,
+          "execution_ms": 0.342,
+          "planning_ms": 0.046,
+          "shared_hit": 158,
+          "shared_read": 0
+        },
+        {
+          "run": 4,
+          "execution_ms": 0.332,
+          "planning_ms": 0.033,
+          "shared_hit": 158,
+          "shared_read": 0
+        },
+        {
+          "run": 5,
+          "execution_ms": 0.339,
+          "planning_ms": 0.045,
+          "shared_hit": 158,
+          "shared_read": 0
+        }
+      ]
+    }
+  }
+}

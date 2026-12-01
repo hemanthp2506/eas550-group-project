@@ -1,0 +1,45 @@
+-- Without index: first run (right after ANALYZE)
+GroupAggregate  (cost=562.91..566.44 rows=25 width=88) (actual time=0.769..0.804 rows=20 loops=1)
+  Group Key: d.year_month
+  Buffers: shared hit=395
+  ->  Sort  (cost=562.91..563.44 rows=210 width=53) (actual time=0.765..0.770 rows=210 loops=1)
+        Sort Key: d.year_month, f.order_id
+        Sort Method: quicksort  Memory: 41kB
+        Buffers: shared hit=395
+        ->  Hash Join  (cost=23.40..554.82 rows=210 width=53) (actual time=0.087..0.675 rows=210 loops=1)
+              Hash Cond: (f.purchase_date = d.date_day)
+              Buffers: shared hit=395
+              ->  Seq Scan on fct_order_items f  (cost=0.00..528.52 rows=210 width=49) (actual time=0.003..0.561 rows=210 loops=1)
+                    Filter: (seller_id = '4a3ca9315b744ce9f8e9374361493884'::text)
+                    Rows Removed by Filter: 11032
+                    Buffers: shared hit=388
+              ->  Hash  (cost=14.29..14.29 rows=729 width=12) (actual time=0.079..0.079 rows=729 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 40kB
+                    Buffers: shared hit=7
+                    ->  Seq Scan on dim_dates d  (cost=0.00..14.29 rows=729 width=12) (actual time=0.001..0.034 rows=729 loops=1)
+                          Buffers: shared hit=7
+Planning Time: 0.037 ms
+Execution Time: 0.823 ms
+
+-- Without index: last run (run 5)
+GroupAggregate  (cost=562.91..566.44 rows=25 width=88) (actual time=0.759..0.795 rows=20 loops=1)
+  Group Key: d.year_month
+  Buffers: shared hit=395
+  ->  Sort  (cost=562.91..563.44 rows=210 width=53) (actual time=0.755..0.760 rows=210 loops=1)
+        Sort Key: d.year_month, f.order_id
+        Sort Method: quicksort  Memory: 41kB
+        Buffers: shared hit=395
+        ->  Hash Join  (cost=23.40..554.82 rows=210 width=53) (actual time=0.087..0.666 rows=210 loops=1)
+              Hash Cond: (f.purchase_date = d.date_day)
+              Buffers: shared hit=395
+              ->  Seq Scan on fct_order_items f  (cost=0.00..528.52 rows=210 width=49) (actual time=0.003..0.550 rows=210 loops=1)
+                    Filter: (seller_id = '4a3ca9315b744ce9f8e9374361493884'::text)
+                    Rows Removed by Filter: 11032
+                    Buffers: shared hit=388
+              ->  Hash  (cost=14.29..14.29 rows=729 width=12) (actual time=0.079..0.080 rows=729 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 40kB
+                    Buffers: shared hit=7
+                    ->  Seq Scan on dim_dates d  (cost=0.00..14.29 rows=729 width=12) (actual time=0.001..0.034 rows=729 loops=1)
+                          Buffers: shared hit=7
+Planning Time: 0.036 ms
+Execution Time: 0.817 ms

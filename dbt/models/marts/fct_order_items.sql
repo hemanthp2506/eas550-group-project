@@ -2,6 +2,9 @@
 -- Measures: item_price, freight_value and item_total, all per unit and safe to sum.
 -- Every join below is many-to-one, so the fact keeps exactly one row per source item
 -- (a test checks this): nothing fans out and nothing is counted twice.
+-- The seller_id index serves single-seller lookups (see docs/performance_note.md).
+{{ config(indexes=[{'columns': ['seller_id']}]) }}
+
 WITH items AS (
     SELECT * FROM {{ ref('stg_order_items') }}
 ),
