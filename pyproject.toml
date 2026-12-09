@@ -23,10 +23,23 @@ olist-query = "olist_pipeline.query:main"
 olist-perf = "olist_pipeline.perf:main"
 
 [dependency-groups]
+# The dashboard's own dependencies; Render installs only these (see requirements.txt).
+app = [
+    "altair>=5",
+    "pandas>=2.2",
+    "psycopg[binary]>=3.2",
+    "python-dotenv>=1.0",
+    "sqlalchemy>=2.0",
+    "streamlit>=1.60",
+]
 dev = [
     "pytest>=8",
     "sqlfluff>=3",
 ]
+
+[tool.uv]
+# `uv sync` and `uv run` install both groups: the dashboard runs from the same environment.
+default-groups = ["dev", "app"]
 
 [build-system]
 requires = ["hatchling"]
