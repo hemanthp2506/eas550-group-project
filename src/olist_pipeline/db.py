@@ -1,19 +1,26 @@
-"""Database setup commands: create the schema from sql/schema.sql, or rebuild it.
+"""Database setup commands: create the schema from sql/schema.sql, rebuild it, or set up the
+dashboard's read-only role.
 
     uv run olist-db init [--create-database]   # empty database -> schema
     uv run olist-db reset --yes                 # DROP both schemas, then init (destroys data)
+    uv run olist-db create-app-role             # read-only login for the dashboard
 """
 
 from __future__ import annotations
 
 import argparse
 
+import psycopg
+from psycopg import sql
 from sqlalchemy import Engine, text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import DBAPIError, ProgrammingError
 
-from .config import SCHEMA_SQL, database_url, describe, get_engine
+from .config import SCHEMA_SQL, app_database_url, database_url, describe, get_engine
 
 SCHEMAS = ("olist", "ingest")
+ANALYTICS_SCHEMA = "analytics"
+# The only objects the dashboard may read: the star schema built by dbt.
+APP_TABLES = ("dim_customers", "dim_dates", "dim_products", "dim_sellers", "fct_order_items")
 
 
 def apply_schema(engine: Engine) -> None:
@@ -55,6 +62,68 @@ def drop_schemas(engine: Engine) -> None:
             conn.exec_driver_sql(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
 
 
+def create_app_role(engine: Engine, role: str, password: str) -> dict:
+    """Create or update the dashboard's login role and give it read access to the star schema only.
+
+    The role can log in and SELECT from the five mart tables, nothing else: no access to the
+    olist or ingest schemas or to the staging views, read-only by default, 10-second statement
+    timeout. The password is hashed on this machine (SCRAM-SHA-256) before it is sent, so it does
+    not reach the server, or its logs, in plain text. A host that refuses pre-hashed passwords
+    (for example one that checks password strength) gets it over the encrypted connection
+    instead. dbt re-grants SELECT after every rebuild (dbt/macros/grant_select_to_app_role.sql).
+    """
+    with engine.begin() as conn:
+        pg = conn.connection.driver_connection  # the psycopg connection, same transaction
+        database = conn.execute(text("SELECT current_database()")).scalar_one()
+        existing = conn.execute(
+            text("SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls "
+                 "FROM pg_roles WHERE rolname = :role"), {"role": role}).first()
+        if existing is not None and existing[0]:
+            raise SystemExit(f"Role {role!r} already exists with extra powers; choose another name.")
+        schemas = set(conn.execute(text("SELECT nspname FROM pg_namespace")).scalars())
+        tables = conn.execute(
+            text("SELECT c.relname FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace "
+                 "WHERE n.nspname = :schema AND c.relkind IN ('r', 'p') AND c.relname = ANY(:tables) "
+                 "ORDER BY c.relname"),
+            {"schema": ANALYTICS_SCHEMA, "tables": list(APP_TABLES)},
+        ).scalars().all()
+
+        ident = sql.Identifier(role)
+        login = sql.SQL("{} ROLE {} WITH LOGIN PASSWORD {}")
+        verb = sql.SQL("CREATE" if existing is None else "ALTER")
+        verifier = pg.pgconn.encrypt_password(password.encode(), role.encode(), b"scram-sha-256")
+        statements = [
+            sql.SQL("ALTER ROLE {} SET default_transaction_read_only = on").format(ident),
+            sql.SQL("ALTER ROLE {} SET statement_timeout = '10s'").format(ident),
+            sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(database), ident),
+        ]
+        for schema in (*SCHEMAS, ANALYTICS_SCHEMA):
+            if schema in schemas:  # start from nothing, then grant exactly what the dashboard needs
+                statements.append(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA {} FROM {}").format(
+                    sql.Identifier(schema), ident))
+                statements.append(sql.SQL("REVOKE ALL ON SCHEMA {} FROM {}").format(
+                    sql.Identifier(schema), ident))
+        if ANALYTICS_SCHEMA in schemas:
+            statements.append(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(
+                sql.Identifier(ANALYTICS_SCHEMA), ident))
+        for table in tables:
+            statements.append(sql.SQL("GRANT SELECT ON TABLE {}.{} TO {}").format(
+                sql.Identifier(ANALYTICS_SCHEMA), sql.Identifier(table), ident))
+        with pg.cursor() as cur:
+            cur.execute("SAVEPOINT set_password")
+            try:
+                cur.execute(login.format(verb, ident, sql.Literal(verifier.decode())))
+                hashed = True
+            except psycopg.Error:
+                cur.execute("ROLLBACK TO SAVEPOINT set_password")
+                cur.execute(login.format(verb, ident, sql.Literal(password)))
+                hashed = False
+            for statement in statements:
+                cur.execute(statement)
+    return {"created": existing is None, "database": database, "tables": list(tables),
+            "missing": [t for t in APP_TABLES if t not in tables], "hashed": hashed}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="olist-db", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -64,7 +133,12 @@ def main(argv: list[str] | None = None) -> int:
                       help="create the target database first if it does not exist")
     reset = sub.add_parser("reset", help="drop the olist and ingest schemas and recreate them")
     reset.add_argument("--yes", action="store_true", help="confirm that all loaded data is deleted")
+    sub.add_parser("create-app-role",
+                   help="create or update the dashboard's read-only role named in APP_DATABASE_URL")
     args = parser.parse_args(argv)
+
+    if args.command == "create-app-role":
+        return run_create_app_role()
 
     url = database_url()
     if args.command == "init" and args.create_database:
@@ -91,6 +165,36 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     finally:
         engine.dispose()
+
+
+def run_create_app_role() -> int:
+    app_url = app_database_url()
+    if app_url is None or not app_url.password:
+        raise SystemExit("Set APP_DATABASE_URL (user name and password of the dashboard's role) "
+                         "in .env first; see .env.example.")
+    url = database_url()  # the owner/loader connection does the granting
+    if app_url.username == url.username:
+        raise SystemExit("APP_DATABASE_URL must use its own role, not the loader's.")
+    engine = get_engine()
+    try:
+        result = create_app_role(engine, app_url.username, app_url.password)
+    except DBAPIError as exc:
+        print(f"could not set up role {app_url.username!r}: {exc.orig}")
+        return 1
+    finally:
+        engine.dispose()
+    print(f"role {app_url.username!r} {'created' if result['created'] else 'updated'} "
+          f"in database {result['database']!r}: login, read-only by default, 10 s statement timeout")
+    if not result["hashed"]:
+        print("this host does not accept pre-hashed passwords; the password was sent over the "
+              "encrypted connection and hashed by the server")
+    if result["tables"]:
+        print(f"SELECT granted on {ANALYTICS_SCHEMA}.{{{', '.join(result['tables'])}}}; "
+              "no access to the olist and ingest schemas or the staging views")
+    if result["missing"]:
+        print(f"not built yet: {', '.join(result['missing'])}. Run 'uv run olist-dbt build'; "
+              "dbt grants SELECT on them to this role as it builds them.")
+    return 0
 
 
 if __name__ == "__main__":

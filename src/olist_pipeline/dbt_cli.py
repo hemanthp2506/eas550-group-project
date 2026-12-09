@@ -14,13 +14,20 @@ from __future__ import annotations
 import os
 import sys
 
-from .config import PROJECT_ROOT, database_url
+from .config import PROJECT_ROOT, app_database_url, database_url
 
 DBT_DIR = PROJECT_ROOT / "dbt"
 
 
 def export_connection() -> None:
-    """Expose the resolved connection as the PG* variables that dbt/profiles.yml reads."""
+    """Expose the resolved connection as the PG* variables that dbt/profiles.yml reads.
+
+    Also passes on the name of the dashboard's read-only role (from APP_DATABASE_URL), which
+    the mart tables are granted to as they are built.
+    """
+    app_url = app_database_url()
+    if app_url is not None:
+        os.environ["OLIST_APP_ROLE"] = app_url.username
     url = database_url()
     values = {
         "PGHOST": url.host,

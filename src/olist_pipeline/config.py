@@ -1,12 +1,15 @@
 """Paths and database connection settings.
 
 Credentials are read only from environment variables. A local ``.env`` file (git-ignored) is
-loaded first if present, without overriding variables that are already set.
+loaded first if present, without overriding variables that are already set. Set
+``OLIST_ENV_FILE`` to read another file instead, for example ``OLIST_ENV_FILE=.env.neon`` to
+run the same commands against the hosted database.
 """
 
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -22,8 +25,19 @@ SOURCE_MANIFEST = PROJECT_ROOT / "docs" / "source_manifest.json"
 _REQUIRED_PG_VARS = ("PGHOST", "PGDATABASE", "PGUSER", "PGPASSWORD")
 
 
+def env_file() -> Path:
+    """The settings file to read: OLIST_ENV_FILE if set (relative to the project), else .env."""
+    name = os.environ.get("OLIST_ENV_FILE", "").strip()
+    if not name:
+        return PROJECT_ROOT / ".env"
+    path = PROJECT_ROOT / name
+    if not path.is_file():
+        raise SystemExit(f"OLIST_ENV_FILE points to {name}, which does not exist.")
+    return path
+
+
 def load_env() -> None:
-    load_dotenv(PROJECT_ROOT / ".env", override=False)
+    load_dotenv(env_file(), override=False)
 
 
 def database_url(database: str | None = None) -> URL:
@@ -53,6 +67,24 @@ def database_url(database: str | None = None) -> URL:
         )
     if database:
         url = url.set(database=database)
+    return url
+
+
+_ROLE_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+
+
+def app_database_url() -> URL | None:
+    """The dashboard's own connection (its read-only role) from APP_DATABASE_URL, or None."""
+    load_env()
+    raw = os.environ.get("APP_DATABASE_URL", "").strip()
+    if not raw:
+        return None
+    url = make_url(raw)
+    if url.drivername in ("postgres", "postgresql"):
+        url = url.set(drivername="postgresql+psycopg")
+    if not url.username or not _ROLE_NAME.match(url.username):
+        raise SystemExit("APP_DATABASE_URL needs a user name made of lowercase letters, digits and "
+                         "underscores, for example olist_app.")
     return url
 
 

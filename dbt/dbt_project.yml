@@ -10,11 +10,17 @@ clean-targets: ["target", "logs"]
 flags:
   send_anonymous_usage_stats: false
 
+# The dashboard's read-only role may use the analytics schema (see macros/).
+on-run-end:
+  - "{{ grant_schema_usage_to_app_role() }}"
+
 models:
   olist_analytics:
     # Staging: thin views that standardize names and types, one per source table.
     staging:
       +materialized: view
-    # Marts: the star schema (fact and dimensions), stored as tables.
+    # Marts: the star schema (fact and dimensions), stored as tables. The dashboard's read-only
+    # role gets SELECT on each table as it is rebuilt (see macros/).
     marts:
       +materialized: table
+      +post-hook: "{{ grant_select_to_app_role() }}"
