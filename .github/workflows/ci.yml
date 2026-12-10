@@ -40,6 +40,8 @@ jobs:
       PGPASSWORD: ci
       PGDATABASE: olist_ci
       PGSSLMODE: disable
+      # The dashboard's read-only login in the same throwaway database (created below).
+      APP_DATABASE_URL: postgresql://olist_app:ci_app_only@localhost:5432/olist_ci
 
     steps:
       - uses: actions/checkout@v4
@@ -56,15 +58,22 @@ jobs:
         run: uv run sqlfluff lint sql/
 
       - name: Python tests (schema and ingestion)
-        run: uv run pytest -q
+        run: uv run pytest -q --ignore=tests/dashboard
 
       - name: Create the source schema and load the fixture
         run: |
           uv run olist-db init
           uv run olist-ingest --data-dir tests/fixtures/olist --allow-source-change
 
+      # Created before dbt runs, so the build's own grants to the role are tested too.
+      - name: Create the dashboard's read-only role
+        run: uv run olist-db create-app-role
+
       - name: dbt build (models and tests)
         run: uv run olist-dbt build
+
+      - name: Dashboard tests (queries, read-only role, page)
+        run: uv run pytest -q tests/dashboard
 
       - name: dbt docs generate
         run: uv run olist-dbt docs generate
