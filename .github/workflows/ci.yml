@@ -54,6 +54,9 @@ jobs:
       - name: Install the locked dependencies
         run: uv sync --frozen
 
+      - name: requirements.txt (used by Render) matches uv.lock
+        run: uv export --only-group app --no-hashes --no-emit-project --frozen | diff - requirements.txt
+
       - name: Lint plain SQL (SQLFluff, PostgreSQL dialect)
         run: uv run sqlfluff lint sql/
 

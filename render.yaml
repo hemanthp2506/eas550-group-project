@@ -1,0 +1,19 @@
+# Render Blueprint for the dashboard: one free web service.
+# Create it in Render with New > Blueprint and this repository. Render then asks for the one
+# secret, APP_DATABASE_URL (sync: false), which is stored only in Render, never in the repo.
+services:
+  - type: web
+    name: olist-dashboard
+    runtime: python
+    plan: free
+    region: ohio  # next to the Neon database (AWS us-east-2)
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    # Streamlit must listen on the port Render assigns, on all interfaces.
+    startCommand: streamlit run app/streamlit_app.py --server.port $PORT --server.address 0.0.0.0
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.9"
+      - key: APP_DATABASE_URL
+        sync: false
