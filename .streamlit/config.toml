@@ -1,0 +1,14 @@
+# Streamlit settings for the dashboard, locally and on Render.
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Visitors see a short generic message; tracebacks and error details go to the server log.
+showErrorDetails = "none"
+toolbarMode = "viewer"
+
+[theme]
+base = "light"
