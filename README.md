@@ -11,13 +11,14 @@ dashboard sits on top.
 - **Phase 2** builds a star schema on top of it with dbt, adds automated tests and CI, answers
   three business questions in SQL, and looks at how PostgreSQL runs one of them.
 - **Phase 3** adds a Streamlit dashboard. It answers two questions from the star schema,
-  reads the data through a read-only login, and is set up to run on Render with the database
-  on Neon.
+  reads the data through a read-only login, and runs on Render with the database on
+  Neon.
 
 **Team:** Hemanth Poondla, Harini Karnati, Saksham Saxena
 
-**Live dashboard:** not deployed yet. The Render link will go here. Until then the dashboard
-runs locally in a few commands (see [Run it](#run-it)).
+**Live dashboard:** https://olist-dashboard-kckg.onrender.com (Render's free tier: after 15
+minutes without visitors, the first page takes about a minute to wake up). It also runs
+locally in a few commands (see [Run it](#run-it)).
 
 ## The dashboard
 
@@ -266,6 +267,7 @@ It never touches a real database and never downloads the Olist data.
 | Dashboard tests | [tests/dashboard/](tests/dashboard/) |
 | Counts and totals reconciled across the layers | [docs/reconciliation.md](docs/reconciliation.md), [sql/reconciliation.sql](sql/reconciliation.sql) |
 | Screenshots | [docs/screenshots/](docs/screenshots/README.md) |
+| Checks of the hosted dashboard and the Neon database | [hosted_check.md](docs/evidence/phase3/hosted_check.md), [final_check.md](docs/evidence/phase3/final_check.md) |
 
 **Phase 2**
 

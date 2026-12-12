@@ -33,7 +33,8 @@ result. The git-ignored `.env` was copied in so the database tests could connect
 - **Neon: not checked.** The Neon database had not been loaded yet, so `sql/reconciliation.sql`
   ran only on the local database.
 
-The steps for both are in [docs/deployment.md](../../deployment.md).
+The steps for both are in [docs/deployment.md](../../deployment.md). Both were checked the next
+day, once the service and the database were set up: see [hosted_check.md](hosted_check.md).
 
 ## CI
 
