@@ -70,8 +70,19 @@ def create_app_role(engine: Engine, role: str, password: str) -> dict:
     timeout. The password is hashed on this machine (SCRAM-SHA-256) before it is sent, so it does
     not reach the server, or its logs, in plain text. A host that refuses pre-hashed passwords
     (for example one that checks password strength) gets it over the encrypted connection
-    instead. dbt re-grants SELECT after every rebuild (dbt/macros/grant_select_to_app_role.sql).
+    instead. Neon refuses only when the transaction commits, so the whole setup is tried again
+    in a new transaction. dbt re-grants SELECT after every rebuild
+    (dbt/macros/grant_select_to_app_role.sql).
     """
+    try:
+        return _set_up_app_role(engine, role, password, prehash=True)
+    except (psycopg.Error, DBAPIError):
+        # Nothing from the refused attempt was kept, so start again with the password itself.
+        return _set_up_app_role(engine, role, password, prehash=False)
+
+
+def _set_up_app_role(engine: Engine, role: str, password: str, prehash: bool) -> dict:
+    """One attempt at create_app_role in a single transaction, with the password pre-hashed or not."""
     with engine.begin() as conn:
         pg = conn.connection.driver_connection  # the psycopg connection, same transaction
         database = conn.execute(text("SELECT current_database()")).scalar_one()
@@ -91,7 +102,10 @@ def create_app_role(engine: Engine, role: str, password: str) -> dict:
         ident = sql.Identifier(role)
         login = sql.SQL("{} ROLE {} WITH LOGIN PASSWORD {}")
         verb = sql.SQL("CREATE" if existing is None else "ALTER")
-        verifier = pg.pgconn.encrypt_password(password.encode(), role.encode(), b"scram-sha-256")
+        secret = password
+        if prehash:
+            secret = pg.pgconn.encrypt_password(password.encode(), role.encode(),
+                                                b"scram-sha-256").decode()
         statements = [
             sql.SQL("ALTER ROLE {} SET default_transaction_read_only = on").format(ident),
             sql.SQL("ALTER ROLE {} SET statement_timeout = '10s'").format(ident),
@@ -110,18 +124,11 @@ def create_app_role(engine: Engine, role: str, password: str) -> dict:
             statements.append(sql.SQL("GRANT SELECT ON TABLE {}.{} TO {}").format(
                 sql.Identifier(ANALYTICS_SCHEMA), sql.Identifier(table), ident))
         with pg.cursor() as cur:
-            cur.execute("SAVEPOINT set_password")
-            try:
-                cur.execute(login.format(verb, ident, sql.Literal(verifier.decode())))
-                hashed = True
-            except psycopg.Error:
-                cur.execute("ROLLBACK TO SAVEPOINT set_password")
-                cur.execute(login.format(verb, ident, sql.Literal(password)))
-                hashed = False
+            cur.execute(login.format(verb, ident, sql.Literal(secret)))
             for statement in statements:
                 cur.execute(statement)
     return {"created": existing is None, "database": database, "tables": list(tables),
-            "missing": [t for t in APP_TABLES if t not in tables], "hashed": hashed}
+            "missing": [t for t in APP_TABLES if t not in tables], "hashed": prehash}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -178,8 +185,8 @@ def run_create_app_role() -> int:
     engine = get_engine()
     try:
         result = create_app_role(engine, app_url.username, app_url.password)
-    except DBAPIError as exc:
-        print(f"could not set up role {app_url.username!r}: {exc.orig}")
+    except (DBAPIError, psycopg.Error) as exc:
+        print(f"could not set up role {app_url.username!r}: {getattr(exc, 'orig', exc)}")
         return 1
     finally:
         engine.dispose()
