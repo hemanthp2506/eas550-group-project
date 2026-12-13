@@ -268,6 +268,7 @@ It never touches a real database and never downloads the Olist data.
 | Counts and totals reconciled across the layers | [docs/reconciliation.md](docs/reconciliation.md), [sql/reconciliation.sql](sql/reconciliation.sql) |
 | Screenshots | [docs/screenshots/](docs/screenshots/README.md) |
 | Checks of the hosted dashboard and the Neon database | [hosted_check.md](docs/evidence/phase3/hosted_check.md), [final_check.md](docs/evidence/phase3/final_check.md) |
+| Contributions record | [docs/contributions.md](docs/contributions.md) |
 
 **Phase 2**
 
